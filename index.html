@@ -7,6 +7,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <style>
 *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 :root {
@@ -243,33 +244,48 @@ html, body { font-family:"DM Sans",sans-serif; background:var(--carbon); color:v
     e.preventDefault();
     var form = this;
 
-    var OUVIDORIA_URL = 'https://script.google.com/macros/s/AKfycbwVPDROxvIfl4yaIZqNPlRdl5-UTtVSUeUMd5H9GdPn0wXnyaMKtwaLSvn1TdvTMw3Xnw/exec';
+    // Supabase (grava direto em dp_rh.ouvidoria via RPC pública ouvidoria_registrar)
+    var SUPA_URL  = 'https://aoqsbusfrffapjglpqjk.supabase.co';
+    var SUPA_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFvcXNidXNmcmZmYXBqZ2xwcWprIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5MzcxMjQsImV4cCI6MjA5ODUxMzEyNH0.Dd9Z3SR3-18mQVX_yqUbIi0PG-eltLNjmOZB1Xu7W9o';
 
     var btn = form.querySelector('.form-submit');
     btn.disabled = true;
     btn.textContent = 'Enviando...';
 
     var data = new FormData(form);
+    // Mapeia os campos do form para os nomes esperados pela RPC ouvidoria_registrar
     var payload = {
-      identificacao: data.get('identificacao') || '',
-      nome:          data.get('nome')          || '',
-      data:          data.get('data')          || '',
-      descricao:     data.get('descricao')     || '',
-      devolutiva:    data.get('devolutiva')    || '',
-      forma:         data.get('forma')         || '',
-      contato:       data.get('contato')       || ''
+      identificado:     data.get('identificacao') || '',
+      nome:             data.get('nome')          || '',
+      data_ocorrido:    data.get('data')          || '',
+      descricao:        data.get('descricao')     || '',
+      quer_devolutiva:  data.get('devolutiva')    || '',
+      forma_devolutiva: data.get('forma')         || '',
+      contato:          data.get('contato')       || ''
     };
 
-    fetch(OUVIDORIA_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify(payload)
-    })
-    .finally(function() {
+    function sucesso() {
       form.style.display = 'none';
       document.getElementById('form-success').classList.add('visible');
-    });
+    }
+    function falha(err) {
+      console.error('Erro ao registrar ouvidoria:', err);
+      btn.disabled = false;
+      btn.textContent = 'Enviar relato';
+      alert('Não foi possível enviar seu relato agora. Tente novamente em instantes.');
+    }
+
+    try {
+      var supa = window.supabase.createClient(SUPA_URL, SUPA_ANON);
+      supa.rpc('ouvidoria_registrar', { payload: payload })
+        .then(function(res){
+          if (res.error) { falha(res.error); return; }
+          sucesso();
+        })
+        .catch(falha);
+    } catch (err) {
+      falha(err);
+    }
   });
 })();
 </script>
